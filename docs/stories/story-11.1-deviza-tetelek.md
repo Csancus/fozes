@@ -1,7 +1,7 @@
 # Story 11.1: Deviza-tételek (EUR, CZK…) MNB-árfolyamon forintra számolva
 
 **Epic:** 11 (Deviza) · **Méret:** M · **Kockázat:** MEDIUM (minden költség-nézet a Ft-összeget használja; külső MNB-szolgáltatás)
-**Állapot:** kész (2026-12-06)
+**Állapot:** kész (2026-12-06, 22a370a)
 **Forrás:** user, 2026-12-06: „vannak eurban és czkban kiadásaim … pénznem választó amikor felviszem és utána legyen átszámolva forintba a felvitel napján lévő középárfolyamon … a nézetekben forintban, ()-ben mellette a pontos kiadás (300 CZK) … lista az elmúlt 365 nap napi középárfolyamáról … job, ami hetente frissíti”
 
 ## Felhasználói történet
