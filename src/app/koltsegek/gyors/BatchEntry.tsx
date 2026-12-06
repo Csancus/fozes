@@ -28,7 +28,10 @@ import {
   createCategoryInline,
   createIncomeCategoryInline,
 } from "../actions";
-import { groupDigits } from "@/lib/amount-input";
+import { formatAmountInput } from "@/lib/amount-input";
+import { formatHuf, parseMoney, type Currency } from "@/lib/currency";
+import { CurrencySelect } from "../CurrencySelect";
+import { useFxRateMap } from "../useFxRate";
 
 function slugify(s: string): string {
   return s
@@ -58,6 +61,7 @@ type Row = {
   key: string;
   kind: ExpenseKind;
   amount: string;
+  currency: Currency;
   merchant: string;
   categoryId: string;
   paymentMethodId: string;
@@ -80,6 +84,7 @@ function emptyRow(kind: ExpenseKind = "expense"): Row {
     key: `r${counter}`,
     kind,
     amount: "",
+    currency: "HUF",
     merchant: "",
     categoryId: "",
     paymentMethodId: "",
@@ -101,7 +106,7 @@ const ctrl =
 
 const COL_W: Record<string, number> = {
   kind: 110,
-  amount: 110,
+  amount: 170,
   merchant: 180,
   category: 160,
   nature: 130,
@@ -247,6 +252,7 @@ export function BatchEntry({
       const r = blankRow(last?.kind ?? "expense");
       if (last) {
         r.spentAt = last.spentAt;
+        r.currency = last.currency;
         r.paymentMethodId = last.paymentMethodId;
         r.personId = last.personId;
         r.projectId = last.projectId;
@@ -256,21 +262,30 @@ export function BatchEntry({
     });
   }
 
+  // Story 11.1 – deviza-sorok Ft-értéke a sor napi MNB-árfolyamán (előnézet; a szerver számol véglegesen).
+  const rates = useFxRateMap(rows.map((r) => ({ currency: r.currency, ymd: r.spentAt })));
+  const rowHuf = (r: Row): number => {
+    if (r.currency === "HUF") return toNum(r.amount);
+    const rate = rates[`${r.currency}|${r.spentAt}`];
+    return rate ? parseMoney(r.amount) * rate : 0;
+  };
+  const rowValue = (r: Row) => (r.currency === "HUF" ? toNum(r.amount) : parseMoney(r.amount));
   const valid = useMemo(
-    () => rows.filter((r) => toNum(r.amount) > 0 && r.merchant.trim()),
+    () => rows.filter((r) => rowValue(r) > 0 && r.merchant.trim()),
     [rows]
   );
   const expenseTotal = valid
     .filter((r) => r.kind === "expense")
-    .reduce((s, r) => s + toNum(r.amount), 0);
+    .reduce((s, r) => s + rowHuf(r), 0);
   const incomeTotal = valid
     .filter((r) => r.kind === "income")
-    .reduce((s, r) => s + toNum(r.amount), 0);
+    .reduce((s, r) => s + rowHuf(r), 0);
 
   const payload = JSON.stringify(
     valid.map((r) => ({
       kind: r.kind,
       amount: r.amount,
+      currency: r.currency,
       merchant: r.merchant,
       categoryId: r.categoryId,
       paymentMethodId: r.paymentMethodId,
@@ -361,15 +376,29 @@ export function BatchEntry({
                     />
                   </td>
                   <td className={cellClass("amount")}>
-                    <input
-                      inputMode="decimal"
-                      value={r.amount}
-                      onChange={(e) =>
-                        update(r.key, { amount: groupDigits(e.target.value) })
-                      }
-                      placeholder="0"
-                      className={cn(ctrl, "tabular-nums font-medium")}
-                    />
+                    <div className="flex gap-1">
+                      <input
+                        inputMode="decimal"
+                        value={r.amount}
+                        onChange={(e) =>
+                          update(r.key, { amount: formatAmountInput(e.target.value, r.currency) })
+                        }
+                        placeholder="0"
+                        className={cn(ctrl, "tabular-nums font-medium min-w-0")}
+                      />
+                      <CurrencySelect
+                        value={r.currency}
+                        onChange={(c) =>
+                          update(r.key, { currency: c, amount: formatAmountInput(r.amount, c) })
+                        }
+                        className="h-9 w-[58px] shrink-0 px-1 text-[12px]"
+                      />
+                    </div>
+                    {r.currency !== "HUF" && parseMoney(r.amount) > 0 && (
+                      <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)] tabular-nums">
+                        {rates[`${r.currency}|${r.spentAt}`] ? `≈ ${formatHuf(rowHuf(r))}` : "árfolyam…"}
+                      </p>
+                    )}
                   </td>
                   {isVisible("category") && (
                     <td className={cellClass("category")}>

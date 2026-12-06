@@ -1,3 +1,4 @@
+import type { Currency } from "./currency";
 export type User = {
   id: string;
   email: string;
@@ -411,6 +412,8 @@ export type RecurringExpense = {
   groupId: string | null;
   nature: ExpenseNature;
   note: string;
+  currency?: Currency;            // Story 11.1 – deviza-szabály (hiányzik = HUF)
+  originalAmount?: number;        // devizában; az amount generáláskor számolódik
   dayOfMonth: number; // 1–31, generáláskor a hónap hosszához igazítva
   active: boolean;
   lastRunPeriod: string | null; // "yyyy-mm" — utoljára legenerált hónap
@@ -420,7 +423,10 @@ export type RecurringExpense = {
 export type Expense = {
   id: string;
   kind: ExpenseKind;              // kiadás vagy bevétel
-  amount: number;                 // Ft (mindig pozitív, az irányt a kind adja)
+  amount: number;                 // Ft (mindig pozitív, az irányt a kind adja) — devizánál átszámolt
+  currency?: Currency;            // Story 11.1 – eredeti pénznem (hiányzik = HUF)
+  originalAmount?: number;        // eredeti összeg a pénznemben (pl. 300 CZK)
+  fxRate?: number;                // 1 egység ára Ft-ban a tétel napján (MNB középárfolyam)
   merchant: string;               // kiadásnál bolt/kinek, bevételnél forrás
   categoryId: string | null;      // ExpenseCategory.id (kiadás) v. IncomeCategory.id (bevétel)
   paymentMethodId: string | null; // PaymentMethod.id

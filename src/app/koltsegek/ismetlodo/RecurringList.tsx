@@ -14,6 +14,7 @@ import type {
   Person,
   Project,
 } from "@/lib/types";
+import { OrigAmount } from "../OrigAmount";
 
 function fmtFt(n: number): string {
   return `${new Intl.NumberFormat("hu-HU").format(Math.round(n))} Ft`;
@@ -130,7 +131,11 @@ export function RecurringList({
                     </p>
                   )}
                 </div>
-                <p className="font-semibold tabular-nums shrink-0">{fmtFt(r.amount)}</p>
+                <p className="font-semibold tabular-nums shrink-0">
+                  {r.currency && r.currency !== "HUF" ? "≈ " : ""}
+                  {fmtFt(r.amount)}
+                  <OrigAmount e={r} />
+                </p>
                 <div className="flex items-center shrink-0">
                   <form action={toggleAction}>
                     <input type="hidden" name="id" value={r.id} />

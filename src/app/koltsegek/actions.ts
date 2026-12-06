@@ -33,6 +33,7 @@ import {
   deleteIncomeCategory,
 } from "@/lib/data";
 import { slug } from "@/lib/redis";
+import { getRateFor, parseMoney, toCurrency } from "@/lib/fx";
 import type { PaymentKind, ExpenseKind, ExpenseNature, Project } from "@/lib/types";
 import { DEFAULT_EXPENSE_CATEGORIES } from "@/lib/types";
 import { revalidatePath } from "next/cache";
@@ -49,6 +50,17 @@ function parseAmount(v: string): number {
   return isNaN(n) ? 0 : Math.round(n);
 }
 
+// Story 11.1 – összeg + pénznem. Devizánál az amount csak ideiglenes (a validáláshoz);
+// a végleges Ft-összeget a saveExpense számolja a tétel napi MNB-árfolyamán.
+function readMoney(rawAmount: unknown, rawCurrency: unknown) {
+  const currency = toCurrency(rawCurrency);
+  if (currency === "HUF") {
+    return { amount: parseAmount(String(rawAmount ?? "")), currency, originalAmount: undefined };
+  }
+  const originalAmount = parseMoney(String(rawAmount ?? ""));
+  return { amount: originalAmount > 0 ? 1 : 0, currency, originalAmount };
+}
+
 export async function saveExpenseAction(fd: FormData) {
   const me = await requireUser();
   const id = String(fd.get("id") ?? "") || undefined;
@@ -59,7 +71,7 @@ export async function saveExpenseAction(fd: FormData) {
   const review = String(fd.get("review") ?? "") === "on";
   const planned = String(fd.get("planned") ?? "") === "on";
   const tax = String(fd.get("tax") ?? "") === "on";
-  const amount = parseAmount(String(fd.get("amount") ?? ""));
+  const { amount, currency, originalAmount } = readMoney(fd.get("amount"), fd.get("currency"));
   const merchant = String(fd.get("merchant") ?? "").trim();
   let categoryId = String(fd.get("categoryId") ?? "").trim() || null;
   const paymentMethodId = String(fd.get("paymentMethodId") ?? "").trim() || null;
@@ -77,10 +89,12 @@ export async function saveExpenseAction(fd: FormData) {
     categoryId = map[slug(merchant)] ?? null;
   }
 
-  await saveExpense(me.householdId, {
+  const saved = await saveExpense(me.householdId, {
     id,
     kind,
     amount,
+    currency,
+    originalAmount,
     merchant,
     categoryId,
     paymentMethodId,
@@ -104,7 +118,9 @@ export async function saveExpenseAction(fd: FormData) {
     const period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     await createRecurring(me.householdId, {
       kind,
-      amount,
+      amount: saved.amount,
+      currency,
+      originalAmount,
       merchant,
       categoryId,
       paymentMethodId,
@@ -478,7 +494,13 @@ function prevPeriod(): string {
 }
 
 async function readRecurringFields(fd: FormData, hh: string) {
-  const amount = parseAmount(String(fd.get("amount") ?? ""));
+  const money = readMoney(fd.get("amount"), fd.get("currency"));
+  let amount = money.amount;
+  // Deviza-szabálynál a Ft-összeg tájékoztató (a mai árfolyamon); generáláskor újraszámolódik.
+  if (money.currency !== "HUF" && money.originalAmount) {
+    const rate = await getRateFor(money.currency, Date.now());
+    amount = rate ? Math.round(money.originalAmount * rate) : 0;
+  }
   const merchant = String(fd.get("merchant") ?? "").trim();
   let categoryId = String(fd.get("categoryId") ?? "").trim() || null;
   if (!categoryId && merchant) {
@@ -492,6 +514,8 @@ async function readRecurringFields(fd: FormData, hh: string) {
   const dayOfMonth = parseInt(String(fd.get("dayOfMonth") ?? "1"), 10) || 1;
   return {
     amount,
+    currency: money.currency,
+    originalAmount: money.originalAmount,
     merchant,
     categoryId,
     paymentMethodId,
@@ -550,6 +574,7 @@ export async function deleteRecurringAction(fd: FormData) {
 type BatchRow = {
   kind: unknown;
   amount: unknown;
+  currency?: unknown;
   merchant: unknown;
   categoryId: unknown;
   paymentMethodId: unknown;
@@ -581,7 +606,7 @@ export async function saveExpensesBatchAction(fd: FormData) {
   for (const r of rows) {
     const kind: ExpenseKind =
       String(r.kind ?? "expense") === "income" ? "income" : "expense";
-    const amount = parseAmount(String(r.amount ?? ""));
+    const { amount, currency, originalAmount } = readMoney(r.amount, r.currency);
     const merchant = String(r.merchant ?? "").trim();
     if (amount <= 0 || !merchant) continue;
 
@@ -603,9 +628,11 @@ export async function saveExpensesBatchAction(fd: FormData) {
     const planned = r.planned === true;
     const tax = r.tax === true;
 
-    await saveExpense(me.householdId, {
+    const savedExp = await saveExpense(me.householdId, {
       kind,
       amount,
+      currency,
+      originalAmount,
       merchant,
       categoryId,
       paymentMethodId,
@@ -627,7 +654,9 @@ export async function saveExpensesBatchAction(fd: FormData) {
       const period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       await createRecurring(me.householdId, {
         kind,
-        amount,
+        amount: savedExp.amount,
+        currency,
+        originalAmount,
         merchant,
         categoryId,
         paymentMethodId,
@@ -658,6 +687,7 @@ type EditRow = {
   id: unknown;
   kind: unknown;
   amount: unknown;
+  currency?: unknown;
   merchant: unknown;
   categoryId: unknown;
   paymentMethodId: unknown;
@@ -698,7 +728,7 @@ export async function updateExpensesBatchAction(fd: FormData) {
     const id = String(r.id ?? "").trim(); // üres = új tétel (a szerver generál id-t)
     const kind: ExpenseKind =
       String(r.kind ?? "expense") === "income" ? "income" : "expense";
-    const amount = parseAmount(String(r.amount ?? ""));
+    const { amount, currency, originalAmount } = readMoney(r.amount, r.currency);
     const merchant = String(r.merchant ?? "").trim();
     if (amount <= 0 || !merchant) continue;
 
@@ -724,6 +754,8 @@ export async function updateExpensesBatchAction(fd: FormData) {
       id: id || undefined,
       kind,
       amount,
+      currency,
+      originalAmount,
       merchant,
       categoryId,
       paymentMethodId,

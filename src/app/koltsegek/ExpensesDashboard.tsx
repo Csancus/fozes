@@ -15,6 +15,7 @@ import type {
   Project,
   ExpenseGroup,
 } from "@/lib/types";
+import { OrigAmount } from "./OrigAmount";
 
 type SortKey = "date_desc" | "date_asc" | "amount_desc" | "amount_asc" | "abc";
 
@@ -669,6 +670,7 @@ export function ExpensesDashboard({
                     <p className={cn("font-semibold tabular-nums shrink-0", inc && "text-emerald-600 dark:text-emerald-400")}>
                       {inc ? "+" : ""}
                       {fmtFt(e.amount)}
+                      <OrigAmount e={e} />
                     </p>
                     <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
                   </Link>
@@ -721,6 +723,7 @@ export function ExpensesDashboard({
                     </div>
                     <p className="font-semibold tabular-nums shrink-0 text-emerald-600 dark:text-emerald-400">
                       +{fmtFt(e.amount)}
+                      <OrigAmount e={e} />
                     </p>
                     <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
                   </Link>

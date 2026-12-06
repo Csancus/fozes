@@ -1,3 +1,4 @@
+import { getRateFor, ymdOf, type Currency } from "./fx";
 import { redis, key, newId, slug } from "./redis";
 import type {
   Location,
@@ -1233,6 +1234,35 @@ export async function getExpense(hh: string, id: string) {
   };
 }
 
+// Story 11.1 – deviza-tétel: az amount a tétel napi MNB középárfolyamán számolt Ft.
+// Ha a meglévő tétel pénzneme, összege és napja nem változott, a korábbi árfolyam marad.
+async function resolveFx(
+  input: { amount: number; currency?: Currency | null; originalAmount?: number | null; spentAt: number },
+  existing: Expense | null
+): Promise<{ amount: number; currency?: Currency; originalAmount?: number; fxRate?: number }> {
+  const cur = input.currency ?? "HUF";
+  if (cur === "HUF" || input.originalAmount == null || !(input.originalAmount > 0)) {
+    return { amount: input.amount };
+  }
+  let rate: number | null = null;
+  if (
+    existing?.currency === cur &&
+    existing.fxRate &&
+    ymdOf(existing.spentAt) === ymdOf(input.spentAt)
+  ) {
+    rate = existing.fxRate;
+  } else {
+    rate = await getRateFor(cur, input.spentAt);
+  }
+  if (!rate) throw new Error(`Nincs ${cur} árfolyam erre a napra: ${ymdOf(input.spentAt)}`);
+  return {
+    amount: Math.round(input.originalAmount * rate),
+    currency: cur,
+    originalAmount: input.originalAmount,
+    fxRate: rate,
+  };
+}
+
 export async function saveExpense(
   hh: string,
   input: Omit<
@@ -1251,10 +1281,12 @@ export async function saveExpense(
   const id = input.id ?? newId();
   const existing = input.id ? await getExpense(hh, input.id) : null;
   const kind: ExpenseKind = input.kind ?? existing?.kind ?? "expense";
+  const fx = await resolveFx(input, existing);
   const e: Expense = {
     id,
     kind,
-    amount: input.amount,
+    amount: fx.amount,
+    ...(fx.currency ? { currency: fx.currency, originalAmount: fx.originalAmount, fxRate: fx.fxRate } : {}),
     merchant: input.merchant.trim(),
     categoryId: input.categoryId,
     paymentMethodId: input.paymentMethodId ?? null,
@@ -1345,6 +1377,9 @@ export async function createRecurring(
     groupId: input.groupId ?? null,
     nature: input.nature ?? "avg",
     note: input.note.trim(),
+    ...(input.currency && input.currency !== "HUF" && input.originalAmount
+      ? { currency: input.currency, originalAmount: input.originalAmount }
+      : {}),
     dayOfMonth: Math.min(31, Math.max(1, Math.round(input.dayOfMonth) || 1)),
     active: input.active,
     lastRunPeriod: input.lastRunPeriod,
@@ -1440,6 +1475,8 @@ export async function runDueRecurring(hh: string): Promise<number> {
       await saveExpense(hh, {
         kind: rule.kind ?? "expense",
         amount: rule.amount,
+        currency: rule.currency,
+        originalAmount: rule.originalAmount,
         merchant: rule.merchant,
         categoryId: rule.categoryId,
         paymentMethodId: rule.paymentMethodId,

@@ -11,6 +11,7 @@ import type {
   ExpenseGroup,
   Person,
 } from "@/lib/types";
+import { OrigAmount } from "../OrigAmount";
 
 function fmtFt(n: number): string {
   return `${new Intl.NumberFormat("hu-HU").format(Math.round(n))} Ft`;
@@ -283,6 +284,7 @@ export function GroupsView({
                     <p className={cn("font-semibold tabular-nums shrink-0", inc ? "text-emerald-600 dark:text-emerald-400" : "")}>
                       {inc ? "+" : "−"}
                       {fmtFt(e.amount)}
+                      <OrigAmount e={e} />
                     </p>
                     <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
                   </Link>

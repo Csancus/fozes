@@ -27,7 +27,10 @@ import type {
   Project,
   ExpenseGroup,
 } from "@/lib/types";
-import { groupDigits } from "@/lib/amount-input";
+import { formatAmountInput } from "@/lib/amount-input";
+import { formatHuf, parseMoney, toCurrency, type Currency } from "@/lib/currency";
+import { CurrencySelect } from "../CurrencySelect";
+import { useFxRateMap } from "../useFxRate";
 
 function slugify(s: string): string {
   return s
@@ -70,7 +73,8 @@ type Row = {
   key: string; // React kulcs + belső azonosítás — új (nem mentett) sornál nem egyezik az id-vel
   id: string; // valós szerver id; üres string = még nem mentett, új sor
   kind: ExpenseKind;
-  amount: string;
+  amount: string; // HUF-nál Ft, devizánál az eredeti összeg (Story 11.1)
+  currency: Currency;
   merchant: string;
   categoryId: string;
   paymentMethodId: string;
@@ -90,7 +94,11 @@ function toRow(e: Expense): Row {
     key: e.id,
     id: e.id,
     kind: e.kind ?? "expense",
-    amount: groupDigits(String(e.amount)),
+    currency: toCurrency(e.currency),
+    amount:
+      toCurrency(e.currency) !== "HUF" && e.originalAmount != null
+        ? formatAmountInput(String(e.originalAmount).replace(".", ","), toCurrency(e.currency))
+        : formatAmountInput(String(e.amount), "HUF"),
     merchant: e.merchant,
     categoryId: e.categoryId ?? "",
     paymentMethodId: e.paymentMethodId ?? "",
@@ -114,6 +122,7 @@ function emptyRow(): Row {
     id: "",
     kind: "expense",
     amount: "",
+    currency: "HUF",
     merchant: "",
     categoryId: "",
     paymentMethodId: "",
@@ -133,6 +142,7 @@ function serialize(r: Row): string {
   return JSON.stringify([
     r.kind,
     r.amount.trim(),
+    r.currency,
     r.merchant.trim(),
     r.categoryId,
     r.paymentMethodId,
@@ -154,7 +164,7 @@ const ctrl =
 const COL_W: Record<string, number> = {
   kind: 110,
   date: 140,
-  amount: 110,
+  amount: 170,
   merchant: 180,
   category: 160,
   nature: 130,
@@ -354,7 +364,8 @@ export function ExpenseTable({
     (r) => !deleted.has(r.id) && serialize(r) !== original.get(r.id)
   );
   // hiányos sor (összeg, név vagy dátum nélkül) nem mehet a szerverre – az üres dátumból „ma” lenne
-  const isComplete = (r: Row) => toNum(r.amount) > 0 && !!r.merchant.trim() && !!r.spentAt;
+  const rowValue = (r: Row) => (r.currency === "HUF" ? toNum(r.amount) : parseMoney(r.amount));
+  const isComplete = (r: Row) => rowValue(r) > 0 && !!r.merchant.trim() && !!r.spentAt;
   const validDirty = dirty.filter(isComplete);
   // a még üres, kitöltetlen új sor nem hiba
   const invalidDirty = dirty.filter((r) => !isComplete(r) && (r.id || r.amount || r.merchant.trim()));
@@ -365,6 +376,7 @@ export function ExpenseTable({
       id: r.id,
       kind: r.kind,
       amount: r.amount,
+      currency: r.currency,
       merchant: r.merchant,
       categoryId: r.categoryId,
       paymentMethodId: r.paymentMethodId,
@@ -388,12 +400,20 @@ export function ExpenseTable({
     40 +
     allColumns.reduce((s, c) => s + (isVisible(c.key) ? (isCollapsed(c.key) ? COLLAPSED_W : COL_W[c.key] ?? 120) : 0), 0);
 
+  // Story 11.1 – deviza-sor Ft-értéke: változatlan sornál a mentett Ft, különben a napi árfolyammal becsült.
+  const rates = useFxRateMap(
+    visible.filter((r) => r.currency !== "HUF").map((r) => ({ currency: r.currency, ymd: r.spentAt }))
+  );
+  const savedHuf = useMemo(() => new Map(allItems.map((e) => [e.id, e.amount] as const)), [allItems]);
+  const rowHuf = (r: Row): number => {
+    if (r.currency === "HUF") return toNum(r.amount) || 0;
+    if (r.id && serialize(r) === original.get(r.id)) return savedHuf.get(r.id) ?? 0;
+    const rate = rates[`${r.currency}|${r.spentAt}`];
+    return rate ? parseMoney(r.amount) * rate : 0;
+  };
   const visibleTotal = visible
     .filter((r) => !deleted.has(r.id))
-    .reduce(
-      (s, r) => s + (r.kind === "income" ? 1 : -1) * (toNum(r.amount) || 0),
-      0
-    );
+    .reduce((s, r) => s + (r.kind === "income" ? 1 : -1) * rowHuf(r), 0);
 
   return (
     <form action={action} className="mt-5">
@@ -623,15 +643,29 @@ export function ExpenseTable({
                     />
                   </td>
                   <td className={cellClass("amount")}>
-                    <input
-                      inputMode="decimal"
-                      value={r.amount}
-                      disabled={isDeleted}
-                      onChange={(e) =>
-                        update(r.key, { amount: groupDigits(e.target.value) })
-                      }
-                      className={cn(ctrl, "tabular-nums font-medium")}
-                    />
+                    <div className="flex gap-1">
+                      <input
+                        inputMode="decimal"
+                        value={r.amount}
+                        disabled={isDeleted}
+                        onChange={(e) =>
+                          update(r.key, { amount: formatAmountInput(e.target.value, r.currency) })
+                        }
+                        className={cn(ctrl, "tabular-nums font-medium min-w-0")}
+                      />
+                      <CurrencySelect
+                        value={r.currency}
+                        onChange={(c) =>
+                          update(r.key, { currency: c, amount: formatAmountInput(r.amount, c) })
+                        }
+                        className="h-9 w-[58px] shrink-0 px-1 text-[12px]"
+                      />
+                    </div>
+                    {r.currency !== "HUF" && rowValue(r) > 0 && (
+                      <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)] tabular-nums">
+                        {rowHuf(r) ? `= ${formatHuf(rowHuf(r))}` : "árfolyam…"}
+                      </p>
+                    )}
                   </td>
                   {isVisible("category") && (
                     <td className={cellClass("category")}>

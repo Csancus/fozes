@@ -91,3 +91,8 @@ meglévő story bővítése) és teszt**, ahol a logika tesztelhető. Részletek
 | [10.14](stories/story-10.14-projektek-koltseg-beallitasban.md) | Projektek szerkesztése a költség-beállításokban | ✅ |
 | [10.15](stories/story-10.15-uj-elem-legordulobol.md) | Új csoport / fizetési mód / ki(nek) a rögzítő táblák legördülőjéből | ✅ |
 | [10.16](stories/story-10.16-audit-javitasok.md) | Teljes UX- és kód-átvizsgálás: XSS, duplikációk, időzóna, összeg-beillesztés, dupla mentés | ✅ |
+
+### Epic 11 – Deviza
+| Story | Cím | Állapot |
+|---|---|---|
+| [11.1](stories/story-11.1-deviza-tetelek.md) | Deviza-tételek (EUR, CZK…) MNB-árfolyamon forintra számolva, heti árfolyam-frissítés | ✅ |

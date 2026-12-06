@@ -20,7 +20,10 @@ import type {
   Project,
   ExpenseGroup,
 } from "@/lib/types";
-import { groupDigits } from "@/lib/amount-input";
+import { formatAmountInput } from "@/lib/amount-input";
+import { formatHuf, parseMoney, toCurrency, type Currency } from "@/lib/currency";
+import { CurrencySelect } from "./CurrencySelect";
+import { useFxRate } from "./useFxRate";
 
 function slugify(s: string): string {
   return s
@@ -81,7 +84,15 @@ export function ExpenseForm({
     useState<ExpenseCategory[]>(incomeCategories);
   const currentCats = income ? incomeCatList : catList;
   const [nature, setNature] = useState<ExpenseNature>(initial?.nature ?? "avg");
-  const [amountStr, setAmountStr] = useState(groupDigits(String(initial?.amount ?? "")));
+  // Story 11.1 – deviza-tételnél az eredeti összeget szerkesztjük, a Ft-ot a szerver számolja.
+  const [currency, setCurrency] = useState<Currency>(toCurrency(initial?.currency));
+  const [amountStr, setAmountStr] = useState(() => {
+    const cur = toCurrency(initial?.currency);
+    if (cur !== "HUF" && initial?.originalAmount != null) {
+      return formatAmountInput(String(initial.originalAmount).replace(".", ","), cur);
+    }
+    return formatAmountInput(String(initial?.amount ?? ""), "HUF");
+  });
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
   const [categoryId, setCategoryId] = useState<string | null>(
     initial?.categoryId ?? null
@@ -146,7 +157,7 @@ export function ExpenseForm({
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    if (initial || income || confirmedRef.current) return; // szerkesztésnél / bevételnél / megerősítés után nincs check
+    if (initial || income || confirmedRef.current || currency !== "HUF") return; // szerkesztésnél / bevételnél / megerősítés után nincs check
     const fd = new FormData(e.currentTarget);
     const amt = Math.round(
       Number(String(fd.get("amount") ?? "").replace(/\s/g, "").replace(",", "."))
@@ -172,6 +183,9 @@ export function ExpenseForm({
     }
     return todayStr();
   }, [initial?.spentAt]);
+  const [day, setDay] = useState(dateDefault);
+  const rate = useFxRate(currency, day);
+  const foreignAmount = currency === "HUF" ? 0 : parseMoney(amountStr);
 
   // Projekt automatikus felajánlása a tanult gyakoriságból (kategória/megnevezés
   // → projekt, ha ≥3-szor volt így). Csak üres projektet tölt ki, kiadásnál.
@@ -268,19 +282,37 @@ export function ExpenseForm({
         </datalist>
       </Field>
 
-      <Field label="Összeg (Ft)" required>
-        <Input
-          name="amount"
-          inputMode="numeric"
-          required
-          value={amountStr}
-          onChange={(e) => setAmountStr(groupDigits(e.target.value))}
-          placeholder="pl. 4 990"
-          className={cn(
-            "text-2xl font-bold h-14 tabular-nums",
-            income && "text-emerald-600 dark:text-emerald-400"
-          )}
-        />
+      <Field label="Összeg" required>
+        <div className="flex gap-2">
+          <Input
+            name="amount"
+            inputMode={currency === "HUF" ? "numeric" : "decimal"}
+            required
+            value={amountStr}
+            onChange={(e) => setAmountStr(formatAmountInput(e.target.value, currency))}
+            placeholder={currency === "HUF" ? "pl. 4 990" : "pl. 12,50"}
+            className={cn(
+              "text-2xl font-bold h-14 tabular-nums",
+              income && "text-emerald-600 dark:text-emerald-400"
+            )}
+          />
+          <CurrencySelect
+            name="currency"
+            value={currency}
+            onChange={(c) => {
+              setCurrency(c);
+              setAmountStr((s) => formatAmountInput(s, c));
+            }}
+            className="h-14 w-24 shrink-0 text-base"
+          />
+        </div>
+        {currency !== "HUF" && (
+          <p className="mt-1.5 text-xs text-[var(--color-muted-foreground)] tabular-nums">
+            {rate == null
+              ? "Árfolyam betöltése…"
+              : `≈ ${formatHuf(foreignAmount * rate)} · MNB középárfolyam a tétel napján: ${rate.toLocaleString("hu-HU")} Ft / ${currency}`}
+          </p>
+        )}
       </Field>
 
       <div>
@@ -452,7 +484,12 @@ export function ExpenseForm({
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Dátum">
-          <Input type="date" name="spentAt" defaultValue={dateDefault} />
+          <Input
+            type="date"
+            name="spentAt"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
         </Field>
       </div>
 

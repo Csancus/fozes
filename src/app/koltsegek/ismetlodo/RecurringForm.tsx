@@ -8,6 +8,8 @@ import { catColor, catIcon, payIcon } from "@/lib/expense-visuals";
 import { cn } from "@/lib/cn";
 import { Check, Sparkles, Plus } from "lucide-react";
 import { useCategoryCreator } from "../useCategoryCreator";
+import { CurrencySelect } from "../CurrencySelect";
+import { toCurrency, type Currency } from "@/lib/currency";
 import type {
   RecurringExpense,
   ExpenseCategory,
@@ -50,6 +52,7 @@ export function RecurringForm({
 }) {
   const [catList, setCatList] = useState<ExpenseCategory[]>(categories);
   const [merchant, setMerchant] = useState(initial?.merchant ?? "");
+  const [currency, setCurrency] = useState<Currency>(toCurrency(initial?.currency));
   const [categoryId, setCategoryId] = useState<string | null>(
     initial?.categoryId ?? null
   );
@@ -116,19 +119,37 @@ export function RecurringForm({
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Összeg (Ft)" required>
-          <Input
-            name="amount"
-            inputMode="decimal"
-            required
-            defaultValue={initial?.amount ? String(initial.amount) : ""}
-            placeholder="pl. 4990"
-            onChange={(e) => {
-              const cleaned = e.target.value.replace(/[^\d.,\s]/g, "");
-              if (cleaned !== e.target.value) e.target.value = cleaned;
-            }}
-            className="text-xl font-bold h-12 tabular-nums"
-          />
+        <Field
+          label="Összeg"
+          required
+          hint={currency !== "HUF" ? "Minden hónapban az aznapi MNB-árfolyamon számolva" : undefined}
+        >
+          <div className="flex gap-2">
+            <Input
+              name="amount"
+              inputMode="decimal"
+              required
+              defaultValue={
+                currency !== "HUF" && initial?.originalAmount != null
+                  ? String(initial.originalAmount).replace(".", ",")
+                  : initial?.amount
+                    ? String(initial.amount)
+                    : ""
+              }
+              placeholder={currency === "HUF" ? "pl. 4990" : "pl. 9,99"}
+              onChange={(e) => {
+                const cleaned = e.target.value.replace(/[^\d.,\s]/g, "");
+                if (cleaned !== e.target.value) e.target.value = cleaned;
+              }}
+              className="text-xl font-bold h-12 tabular-nums min-w-0"
+            />
+            <CurrencySelect
+              name="currency"
+              value={currency}
+              onChange={setCurrency}
+              className="h-12 w-20 shrink-0"
+            />
+          </div>
         </Field>
         <Field label="A hónap napja" required hint="1–31">
           <Input

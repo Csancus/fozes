@@ -11,6 +11,7 @@ import type {
   ExpenseCategory,
   Person,
 } from "@/lib/types";
+import { OrigAmount } from "../OrigAmount";
 
 function fmtFt(n: number): string {
   return `${new Intl.NumberFormat("hu-HU").format(Math.round(n))} Ft`;
@@ -115,6 +116,7 @@ export function TeendokList({
                     <p className={cn("font-semibold tabular-nums shrink-0", inc && "text-emerald-600 dark:text-emerald-400")}>
                       {inc ? "+" : ""}
                       {fmtFt(e.amount)}
+                      <OrigAmount e={e} />
                     </p>
                     <Link
                       href={`/koltsegek/${e.id}`}
@@ -146,6 +148,7 @@ export function TeendokList({
                   <p className={cn("font-semibold tabular-nums", inc && "text-emerald-600 dark:text-emerald-400")}>
                     {inc ? "+" : ""}
                     {fmtFt(e.amount)}
+                      <OrigAmount e={e} />
                   </p>
                 </div>
                 <p className="text-xs text-[var(--color-muted-foreground)]">
