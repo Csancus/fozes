@@ -51,7 +51,7 @@ function expensesPrompt(today: string): string {
     "- Banking list: one item per transaction. merchant = the shop or counterparty name exactly as shown (never the category line, time or card text).",
     "- Receipt: exactly ONE expense with the grand total (ÖSSZESEN / FIZETENDŐ / VÉGÖSSZEG), the shop name from the top, and the receipt date.",
     "- amount: positive number in HUF, rounded to whole forints. Thousands separators are spaces or dots, decimals use a comma (\"-4 990,00 Ft\" = 4990).",
-    "- kind: \"income\" only if the amount is marked with + (incoming money), otherwise \"expense\".",
+    "- kind: \"income\" if the amount is marked with +, or if outgoing amounts in the list carry a minus sign and this one has none (K&H shows incoming money unsigned in a green pill). Otherwise \"expense\".",
     "- day: YYYY-MM-DD. Resolve \"Ma\" (today), \"Tegnap\" (yesterday), \"nov. 17.\" etc. relative to today; without a year use the most recent past date.",
     "- Skip account balances (Egyenleg), totals of a period, ads and pending-hold summaries.",
     "- note: empty, unless there is a useful detail such as a foreign-currency amount.",

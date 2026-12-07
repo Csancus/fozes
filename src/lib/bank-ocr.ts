@@ -42,6 +42,8 @@ const CHAINS: [RegExp, string][] = [
   [/\bnetflix\b/, "Netflix"],
   [/\bspotify\b/, "Spotify"],
   [/\bmuller\b/, "Müller"],
+  // K&H: „FACEBK *W6NKGK6XD4 DUBLI…” – hirdetés-terhelés egyedi azonosítóval (Story 10.17)
+  [/\bfacebk\b|\bfacebook\b/, "Facebook"],
 ];
 
 /** Boltnév egységesítése: láncnév, a végéről terminál-/boltszám, az elejéről beragadt számjegy le. */
@@ -131,10 +133,13 @@ export function cleanMerchant(s: string): string {
       .replace(/^(?:\p{L}{1,2}|\S{1,2}[^\p{L}\p{N}\s])\s+(?=\p{Lu}\p{Ll}{2})/u, "")
       .replace(/^(?:\p{Ll}{1,2}[^\p{L}\s]?|\S{1,2}[^\p{L}\p{N}\s])\s+(?=\p{Lu})/u, "")
       // Revolut-ikon zaja nagybetűs név előtt: „oS MAV”, „Mm BILLA”, „NM FOXPOST”
-      .replace(/^\p{L}{1,2}\s+(?=\p{Lu}{3,}(?:\s|$))/u, "")
+      // (a „KH BIZTOSITAS” KH-ja valódi név, nem zaj – Story 10.17)
+      .replace(/^(?!KH\s)\p{L}{1,2}\s+(?=\p{Lu}{3,}(?:\s|$))/u, "")
       // kisbetűs 3 betűs zaj írásjellel: „emo, Kacsakő Bisztro”
       .replace(/^\p{Ll}{1,3}[,;:]\s+(?=\p{Lu})/u, "");
   }
+  // OCR: nagy I → kis l („NAV llletékek” → „NAV Illetékek”)
+  t = t.replace(/(?<!\p{L})lll(?=\p{Ll})/gu, "Ill");
   // ikon + név ugyanaz kétszer: „BILLA BILLA” → „BILLA”
   t = t.replace(/^(\p{L}{3,})\s+\1(?=\s|$)/iu, "$1");
   // „Trio 8. Fornetti”: az „&” jelet az OCR 8-asnak olvassa két név között
@@ -217,6 +222,17 @@ function dayHeaderWithTotal(line: string, now: Date): string | null {
   return letters(rest) < 2 && findAmounts(line).length ? d.day : null;
 }
 
+/**
+ * A sor lényegében csak dátum: legfeljebb 2 betű van mellette, vagy előtte egyetlen rövid
+ * ikon-zaj token áll („ivy 2026.12. 02.”, „-%/ 2026.12.04.” – K&H, Story 10.17).
+ */
+function isDateOnly(line: string, d: { index: number; end: number }): boolean {
+  const pre = line.slice(0, d.index).trim();
+  const post = line.slice(d.end).trim();
+  if (letters(`${pre} ${post}`) < 3) return true;
+  return letters(post) === 0 && !/\s/.test(pre) && pre.length <= 3;
+}
+
 function detectDateAfter(lines: string[], now: Date): boolean {
   for (const line of lines) {
     const amounts = findAmounts(line);
@@ -230,8 +246,7 @@ function detectDateAfter(lines: string[], now: Date): boolean {
     const d = findDate(line, now);
     if (d) {
       // csak-dátum sor (a „Ma”/„Tegnap” fejléc is) a tételek ELŐTT → fejléc-mód
-      const rest = line.slice(0, d.index) + line.slice(d.end);
-      if (letters(rest) < 3) return false;
+      if (isDateOnly(line, d)) return false;
     }
   }
   return false;
@@ -261,6 +276,14 @@ export function parseBankText(text: string, now: Date = new Date()): ParsedTx[] 
       if (d && !d.relative) headerDay = d.day;
     }
   }
+
+  // K&H: a jóváírás előjel nélkül (zöld pirulában) jön, a terhelés „-” jellel (Story 10.17).
+  // A fejléc az OCR-ből néha kiesik – ilyenkor a lista szerkezete dönt: „Ref.:” alsorok,
+  // több „-” jeles terhelés, és sehol egy „+” sem.
+  const signs = lines.flatMap((l) => findAmounts(l).map((a) => a.sign));
+  const unsignedIsIncome =
+    /K\s?&\s?H\b|KH\s+pr[eé]mium/i.test(text) ||
+    (/^\W{0,3}ref\.?:/im.test(text) && signs.filter((s) => s === "-").length >= 2 && !signs.includes("+"));
 
   const receipt = parseReceipt(lines, now);
   if (receipt) return [receipt];
@@ -303,8 +326,7 @@ export function parseBankText(text: string, now: Date = new Date()): ParsedTx[] 
     // Dátum / szekció-kontextus (a sor lényegében csak dátum).
     if (!amounts.length) {
       const d = findDate(line, now);
-      const rest = d ? line.slice(0, d.index) + line.slice(d.end) : line;
-      if (d && letters(rest) < 3) {
+      if (d && isDateOnly(line, d)) {
         if (dateAfter) {
           if (lastTx && !lastTxHasDate) {
             lastTx.day = d.day;
@@ -366,7 +388,7 @@ export function parseBankText(text: string, now: Date = new Date()): ParsedTx[] 
       if (letters(merchant) >= 2 && !statusBar) {
         const hasInline = Boolean(inlineDate && !inlineDate.relative);
         lastTx = {
-          kind: a.sign === "+" ? "income" : "expense",
+          kind: a.sign === "+" || (unsignedIsIncome && a.sign === "") ? "income" : "expense",
           amount: a.value,
           merchant,
           day: hasInline ? inlineDate!.day : currentDay,
