@@ -77,7 +77,7 @@ function today(now: Date): string {
 
 // Kihagyandó (nem bolt / nem tétel / egyenleg) sorok.
 const SKIP_RE =
-  /(ref\.?:|hitelkártya haszn|hitelkartya haszn|zárolt|egyenleg|számlacsomag|funkci|informáci|feltöltött pénz|elérhető|rendelkezésre|\bbalance\b|\bIBAN\b|HU\d{2}\b)/i;
+  /(ref\.?:|hitelkártya haszn|hitelkartya haszn|zárolt|egyenleg|számlacsomag|funkci|informáci|feltöltött pénz|elérhető|rendelkezésre|\bbalance\b|\bIBAN\b|HU[O0]?\d{1,2}\b|\b\d{4} \d{4} \d{4} \d{4}\b)/i;
 // Nem kiadás/bevétel: pénzváltás saját számlák között („HUF → CZK”), Revolut aprópénz-megtakarítás / széf.
 const CUR = "(?:HUF|CZK|EUR|USD|GBP|PLN|RON|CHF)";
 const NON_TX_RE = new RegExp(
@@ -136,7 +136,9 @@ export function cleanMerchant(s: string): string {
       // (a „KH BIZTOSITAS” KH-ja valódi név, nem zaj – Story 10.17)
       .replace(/^(?!KH\s)\p{L}{1,2}\s+(?=\p{Lu}{3,}(?:\s|$))/u, "")
       // kisbetűs 3 betűs zaj írásjellel: „emo, Kacsakő Bisztro”
-      .replace(/^\p{Ll}{1,3}[,;:]\s+(?=\p{Lu})/u, "");
+      .replace(/^\p{Ll}{1,3}[,;:]\s+(?=\p{L})/u, "")
+      // két nagybetűs zaj kisbetűs szó előtt: „CA hitel törlesztés”, „SP hitel …” (K&H, Story 10.17)
+      .replace(/^\p{Lu}{2}\s+(?=\p{Ll}{3})/u, "");
   }
   // OCR: nagy I → kis l („NAV llletékek” → „NAV Illetékek”)
   t = t.replace(/(?<!\p{L})lll(?=\p{Ll})/gu, "Ill");
@@ -148,7 +150,8 @@ export function cleanMerchant(s: string): string {
     const before = t;
     t = t.replace(/[\s·•\-.,:;|_~!\]\[]+$/u, "");
     // a végén 1–2 betűs kisbetűs zaj-token („Anna Kovács or”), vagy magányos I/l/|
-    if (t.split(" ").length > 1) t = t.replace(/\s+(?:[a-z]{1,2}|[|Il1!])$/u, "");
+    // (a házszám marad: „Társasház Juhász Gyula utca 1”)
+    if (t.split(" ").length > 1) t = t.replace(/(?<!\b(?:utca|út|tér|krt\.?|u\.))\s+(?:[a-z]{1,2}|[|Il1!])$/u, "");
     if (t === before) break;
   }
   return t.slice(0, 60);
@@ -375,6 +378,12 @@ export function parseBankText(text: string, now: Date = new Date()): ParsedTx[] 
       if (inlineDate && !inlineDate.relative) {
         residual = residual.replace(line.slice(inlineDate.index, inlineDate.end), " ").replace(/\s{2,}/g, " ").trim();
       }
+      // K&H: a tétel neve mindig az összeg sorában van; a név nélküli, előjeltelen összeg
+      // a fejléc számlaegyenlege („313 739 Ft”), nem jóváírás (Story 10.17).
+      if (unsignedIsIncome && a.sign === "" && letters(residual) < 2) {
+        candidates = [];
+        continue;
+      }
       const subtitle = isSubtitle(residual);
       const nearest = candidates[candidates.length - 1];
       let merchant = "";
@@ -388,7 +397,13 @@ export function parseBankText(text: string, now: Date = new Date()): ParsedTx[] 
       if (letters(merchant) >= 2 && !statusBar) {
         const hasInline = Boolean(inlineDate && !inlineDate.relative);
         lastTx = {
-          kind: a.sign === "+" || (unsignedIsIncome && a.sign === "") ? "income" : "expense",
+          // K&H: a valódi mínusz a számhoz tapad („-101 000”); a különálló „- 50 000” a zöld
+          // pirula széle, nem előjel (Story 10.17).
+          kind:
+            a.sign === "+" ||
+            (unsignedIsIncome && (a.sign === "" || /^-\s/.test(line.slice(a.index))))
+              ? "income"
+              : "expense",
           amount: a.value,
           merchant,
           day: hasInline ? inlineDate!.day : currentDay,

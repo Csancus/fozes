@@ -156,6 +156,55 @@ Ref.: MSV4092394463102 54...`;
     ]);
   });
 
+  it("AC6: a fejléc számlaegyenlege („313 739 Ft”) nem jóváírás, a „HUO3” számlaszám-sor nem név", () => {
+    // valódi OCR-kimenet (számlaszám kitakarva, a betűtévesztés – „HUO3” – megtartva)
+    const text = `954 [FORGO EF ll 71568
+A (e) K&H prémium számlacsomag D
+HUO3 0000 0000 0000 0000 0000 0000
+313739 Ft o
+zárolt összeg: 2 703 Ft
+= FACEBK DHXAFFWWD4 -2 077 Ft
+= 2026. 11. 20.
+Ref.: MSV4043424456206 54...
+97 hitel torlesztés - kamat -117 149 Ft
+e) 2026. 11. 16.
+Ref.: 3890450 Hitel: 025014...`;
+    expect(rows(text)).toEqual([
+      ["expense", "Facebook", 2077, "2026-11-20"],
+      ["expense", "hitel torlesztés - kamat", 117149, "2026-11-16"],
+    ]);
+    // fejléc nélkül, csak a csonka számlaszám és az egyenleg látszik
+    expect(rows("| 3 0000 0000 0000 0000 0000 0000 D\n739 Ft o\n= Revolut 9395 -100 000 Ft\n= 2026. 09. 14.\nRef.: MSV4340184965600 ...\nE Smylist Kft. -85 000 Ft\nE 2026. 09. 14.\nRef.: MSV2340184965606 5...")).toEqual([
+      ["expense", "Revolut", 100000, "2026-09-14"],
+      ["expense", "Smylist Kft", 85000, "2026-09-14"],
+    ]);
+  });
+
+  it("AC7: a zöld pirula széléből olvasott különálló mínusz („EGY... - 50 000 Ft”) nem terhelés; ikon-zaj és házszám", () => {
+    const text = `K&H prémium szamlacsomag
+MINTA JÁNOS PÉTEREGY... - 50 000 Ft
+2026. 10. 05.
+= Revolut 9395 -101 000 Ft
+-%/ 2026.10. 05.
+Ref.: MSV4234334791400 5...
+o, hitel törlesztés - kamat -106 325 Ft
+70 2026.09.15.
+Ref.: 3505365 Hitel: 0250L...
+CA hitel törlesztés - tőke -105 604 Ft
+2026. 07. 15.
+Ref.: 3122243 Hitel: 0250L...
+Társasház Juhász Gyula utca 1 -12 220 Ft
+2026. 07. 10.
+T01636 Juhász Gyula utca 1....`;
+    expect(rows(text)).toEqual([
+      ["income", "MINTA JÁNOS PÉTEREGY", 50000, "2026-10-05"],
+      ["expense", "Revolut", 101000, "2026-10-05"],
+      ["expense", "hitel törlesztés - kamat", 106325, "2026-09-15"],
+      ["expense", "hitel törlesztés - tőke", 105604, "2026-07-15"],
+      ["expense", "Társasház Juhász Gyula utca 1", 12220, "2026-07-10"],
+    ]);
+  });
+
   it("AC5: K&H nélküli listában az előjel nélküli összeg továbbra is kiadás", () => {
     const txs = parseBankText("Lidl -4 990 Ft\n2026. 12. 05.\nAldi 3 200 Ft\n2026. 12. 04.", NOW);
     expect(txs.map((t) => t.kind)).toEqual(["expense", "expense"]);

@@ -20,7 +20,9 @@ a jóváírás előjel nélkül, zöld pirulában jön – eddig ezt kiadásnak 
 2. **AC2** — K&H-listában az előjel nélküli összeg jóváírás – akkor is, ha a fejléc kiesik az OCR-ből (szerkezet: „Ref.:” alsorok, több „-” jeles összeg, egy „+” sem). A zajos dátumsor (rövid zaj-token + dátum) dátumsor; a „KH” név eleje megmarad.
 3. **AC3** — A hónap-fejléc („2026 november”) után is jó napot kapnak a tételek.
 4. **AC4** — Az egymást átfedő képek közös tételei csak egyszer maradnak (meglévő `dedupeAcrossImages`).
-5. **AC5** — Más bankok listájában az előjel nélküli összeg továbbra is kiadás. A Claude-os képfelismerés promptja is ismeri a K&H-szabályt.
+5. **AC6** — A fejléc számlaegyenlege („313 739 Ft”) nem tétel; a számlaszám-sor OCR-hibával („HUO3”, csonka „| 3 1041 …”) sem lesz név.
+6. **AC7** — A zöld pirula széléből olvasott különálló mínusz („EGY... - 50 000 Ft”) nem terhelés; a két nagybetűs / írásjeles ikon-zaj („CA hitel…”, „o, hitel…”) lejön, a házszám („utca 1”) marad.
+7. **AC5** — Más bankok listájában az előjel nélküli összeg továbbra is kiadás. A Claude-os képfelismerés promptja is ismeri a K&H-szabályt.
 
 ## Megvalósítás
 
@@ -36,6 +38,10 @@ a jóváírás előjel nélkül, zöld pirulában jön – eddig ezt kiadásnak 
 | AC3 | `tests/lib/bank-ocr-kh.test.ts › … › AC3` |
 | AC4 | `tests/lib/bank-ocr-kh.test.ts › … › AC4` |
 | AC5 | `tests/lib/bank-ocr-kh.test.ts › … › AC5` |
+| AC6 | `tests/lib/bank-ocr-kh.test.ts › … › AC6` |
+| AC7 | `tests/lib/bank-ocr-kh.test.ts › … › AC7` |
+
+Második kör (18 valódi kép, júl.–dec.): 123 tétel, mind egyezik a képpel; 1 kamat-sor (3 Ft) olvashatatlan.
 
 Mérés (`scripts/ocr`, `OCR_DIR` a repón kívüli 3 valódi képpel, 5 képméret): 109/110 tétel teljesen jó; a repó saját képkészletén a mérés változatlan.
 
