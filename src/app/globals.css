@@ -464,7 +464,9 @@ a {
   isolation: isolate;
 }
 
-/* nagy, lassú, visszafogott színfoltok a témaszínekből (fix réteg a tartalom mögött) */
+/* nagy, visszafogott színfoltok a témaszínekből (fix réteg a tartalom mögött).
+   NEM mozognak: a mozgó háttér miatt a böngésző minden képkockán újra-blurrözte az összes
+   üvegpanelt (backdrop-filter) – folyamatos GPU-terhelés, lassú gép (2026-12-07). */
 :root[data-style="csempe"] body::before {
   content: "";
   position: fixed;
@@ -476,15 +478,6 @@ a {
     radial-gradient(40vmax 40vmax at 22% 18%, var(--gradient-from), transparent 62%),
     radial-gradient(42vmax 42vmax at 80% 62%, var(--csempe-orb-b), transparent 62%),
     radial-gradient(34vmax 34vmax at 40% 100%, var(--gradient-from), transparent 62%);
-  animation: csempe-drift 60s ease-in-out infinite alternate;
-}
-@keyframes csempe-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-3%, 2%, 0) scale(1.06);
-  }
 }
 /* app-ikon jellegű márkajel: felső fény + halvány, témaszínű árnyék */
 :root[data-style="csempe"] .brand-gradient {
