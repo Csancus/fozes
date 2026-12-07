@@ -164,8 +164,8 @@ const ctrl =
 const COL_W: Record<string, number> = {
   kind: 110,
   date: 140,
-  amount: 170,
-  merchant: 180,
+  amount: 180,
+  merchant: 224,
   category: 160,
   nature: 130,
   payment: 150,
@@ -575,15 +575,15 @@ export function ExpenseTable({
 
       <div className="mt-2 sticky-table -mx-5 px-5">
         <table
-          className="w-full border-separate border-spacing-x-1.5 border-spacing-y-1.5"
+          className="border-separate border-spacing-x-1.5 border-spacing-y-1.5"
           style={{ minWidth: `${minW}px` }}
         >
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
               <ColHead label="Típus" collapsed={isCollapsed("kind")} onToggle={() => toggleCollapsed("kind")} className="w-28" />
               {isVisible("date") && <ColHead label="Dátum" collapsed={isCollapsed("date")} onToggle={() => toggleCollapsed("date")} className="w-36" />}
-              <ColHead label="Megnevezés" collapsed={isCollapsed("merchant")} onToggle={() => toggleCollapsed("merchant")} />
-              <ColHead label="Összeg" collapsed={isCollapsed("amount")} onToggle={() => toggleCollapsed("amount")} className="w-28" />
+              <ColHead label="Megnevezés" collapsed={isCollapsed("merchant")} onToggle={() => toggleCollapsed("merchant")} className="w-56" />
+              <ColHead label="Összeg" collapsed={isCollapsed("amount")} onToggle={() => toggleCollapsed("amount")} className="w-44" />
               {isVisible("category") && <ColHead label="Kategória" collapsed={isCollapsed("category")} onToggle={() => toggleCollapsed("category")} className="w-40" />}
               {isVisible("nature") && <ColHead label="Jelleg" collapsed={isCollapsed("nature")} onToggle={() => toggleCollapsed("nature")} className="w-32" />}
               {isVisible("payment") && <ColHead label="Fizetés" collapsed={isCollapsed("payment")} onToggle={() => toggleCollapsed("payment")} className="w-36" />}
@@ -651,7 +651,7 @@ export function ExpenseTable({
                         onChange={(e) =>
                           update(r.key, { amount: formatAmountInput(e.target.value, r.currency) })
                         }
-                        className={cn(ctrl, "tabular-nums font-medium min-w-0")}
+                        className={cn(ctrl, "tabular-nums font-medium min-w-[6.5rem]")}
                       />
                       <CurrencySelect
                         value={r.currency}
