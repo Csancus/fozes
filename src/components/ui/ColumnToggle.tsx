@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+// Kliensen festés előtt fut (nincs látható ugrás), szerveren sima useEffect.
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { Columns3, Check, ChevronsLeftRight, ChevronsRightLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -18,8 +21,9 @@ export function useColumnVisibility(storageKey: string, columns: ColumnDef[]) {
     () => new Set(columns.filter((c) => c.defaultHidden && !c.alwaysOn).map((c) => c.key))
   );
   const loadedRef = useRef(false);
+  const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -30,6 +34,7 @@ export function useColumnVisibility(storageKey: string, columns: ColumnDef[]) {
       /* ignore */
     }
     loadedRef.current = true;
+    setReady(true);
   }, [storageKey]);
 
   useEffect(() => {
@@ -51,7 +56,7 @@ export function useColumnVisibility(storageKey: string, columns: ColumnDef[]) {
   }
 
   const isVisible = (key: string) => !hidden.has(key);
-  return { hidden, isVisible, toggle, columns, storageKey };
+  return { hidden, isVisible, toggle, columns, storageKey, ready };
 }
 
 // A gomb + legördülő panel az oszlopok ki/bekapcsolásához.
@@ -139,8 +144,9 @@ export const COLLAPSED_W = 28;
 export function useCollapsedColumns(storageKey: string) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const loadedRef = useRef(false);
+  const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       const arr = raw ? JSON.parse(raw) : null;
@@ -149,6 +155,7 @@ export function useCollapsedColumns(storageKey: string) {
       /* ignore */
     }
     loadedRef.current = true;
+    setReady(true);
   }, [storageKey]);
 
   useEffect(() => {
@@ -172,7 +179,7 @@ export function useCollapsedColumns(storageKey: string) {
   /** A cella osztálya: összecsukva a tartalom rejtve, keskeny csík marad. */
   const cellClass = (key: string, extra?: string) =>
     cn(extra, collapsed.has(key) && "col-collapsed");
-  return { isCollapsed, toggleCollapsed, cellClass };
+  return { isCollapsed, toggleCollapsed, cellClass, ready };
 }
 
 /** Összecsukható oszlopfejléc. */

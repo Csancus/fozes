@@ -195,11 +195,11 @@ export function BatchEntry({
     return cols;
   }, []);
 
-  const { isVisible, hidden, toggle } = useColumnVisibility(
+  const { isVisible, hidden, toggle, ready: colsReady } = useColumnVisibility(
     "cols:gyors-unified-v2",
     allColumns
   );
-  const { isCollapsed, toggleCollapsed, cellClass } = useCollapsedColumns("cols-collapsed:gyors");
+  const { isCollapsed, toggleCollapsed, cellClass, ready: collapsedReady } = useCollapsedColumns("cols-collapsed:gyors");
 
   function update(key: string, patch: Partial<Row>) {
     setRows((cur) =>
@@ -326,7 +326,10 @@ export function BatchEntry({
 
       <div className="sticky-table -mx-5 px-5">
         <table
-          className="border-separate border-spacing-x-1.5 border-spacing-y-1.5"
+          className={cn(
+            "border-separate border-spacing-x-1.5 border-spacing-y-1.5 transition-opacity duration-150",
+            !(colsReady && collapsedReady) && "opacity-0"
+          )}
           style={{ minWidth: `${minW}px` }}
         >
           <thead>

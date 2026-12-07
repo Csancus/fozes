@@ -226,11 +226,11 @@ export function ExpenseTable({
     return cols;
   }, []);
 
-  const { isVisible, hidden, toggle } = useColumnVisibility(
+  const { isVisible, hidden, toggle, ready: colsReady } = useColumnVisibility(
     "cols:koltsegek-tabla-v2",
     allColumns
   );
-  const { isCollapsed, toggleCollapsed, cellClass } = useCollapsedColumns("cols-collapsed:tabla");
+  const { isCollapsed, toggleCollapsed, cellClass, ready: collapsedReady } = useCollapsedColumns("cols-collapsed:tabla");
 
   const [catList, setCatList] = useState<ExpenseCategory[]>(categories);
   const [projList, setProjList] = useState<Project[]>(projects);
@@ -575,7 +575,10 @@ export function ExpenseTable({
 
       <div className="mt-2 sticky-table -mx-5 px-5">
         <table
-          className="border-separate border-spacing-x-1.5 border-spacing-y-1.5"
+          className={cn(
+            "border-separate border-spacing-x-1.5 border-spacing-y-1.5 transition-opacity duration-150",
+            !(colsReady && collapsedReady) && "opacity-0"
+          )}
           style={{ minWidth: `${minW}px` }}
         >
           <thead>
