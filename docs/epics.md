@@ -93,6 +93,7 @@ meglévő story bővítése) és teszt**, ahol a logika tesztelhető. Részletek
 | [10.16](stories/story-10.16-audit-javitasok.md) | Teljes UX- és kód-átvizsgálás: XSS, duplikációk, időzóna, összeg-beillesztés, dupla mentés | ✅ |
 | [10.17](stories/story-10.17-kh-kepes-rogzites.md) | K&H számlatörténet képernyőképének beolvasása (előjel nélküli jóváírás, zajos dátumsor) | ✅ |
 | [10.18](stories/story-10.18-sor-torles-visszavonas.md) | Törölt sor visszavonása a Gyors rögzítésben és a képes importban (gomb + Ctrl+Z) | ✅ |
+| [10.19](stories/story-10.19-szures-kizarassal.md) | Szűrés kizárással az áttekintőben: bármely kategória / fizetési mód / személy / projekt / csoport / adó kizárható | ✅ |
 
 ### Epic 11 – Deviza
 | Story | Cím | Állapot |

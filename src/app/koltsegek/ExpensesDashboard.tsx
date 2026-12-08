@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { catColor, catIcon, payIcon } from "@/lib/expense-visuals";
 import { cn } from "@/lib/cn";
-import { SlidersHorizontal, ChevronRight, Search, Wallet, TrendingUp, CalendarClock } from "lucide-react";
+import { SlidersHorizontal, ChevronRight, Search, Wallet, TrendingUp, CalendarClock, X } from "lucide-react";
 import type {
   Expense,
   ExpenseCategory,
@@ -16,6 +16,7 @@ import type {
   ExpenseGroup,
 } from "@/lib/types";
 import { OrigAmount } from "./OrigAmount";
+import { cycleTri, passesFlag, passesTri, type TriState } from "@/lib/tri-filter";
 
 type SortKey = "date_desc" | "date_asc" | "amount_desc" | "amount_asc" | "abc";
 
@@ -108,11 +109,14 @@ export function ExpensesDashboard({
   });
   const [nature, setNature] = useState<ExpenseNature | "all">("avg");
   const [kindF, setKindF] = useState<ExpenseKind | "all">("expense");
-  const [cats, setCats] = useState<Set<string>>(new Set());
-  const [pays, setPays] = useState<Set<string>>(new Set());
-  const [people, setPeople] = useState<Set<string>>(new Set());
-  const [projs, setProjs] = useState<Set<string>>(new Set());
-  const [grps, setGrps] = useState<Set<string>>(new Set());
+  // Story 10.19 – minden chip háromállású: csak ez / kizárva / nincs.
+  type Tri = Map<string, TriState>;
+  const [cats, setCats] = useState<Tri>(new Map());
+  const [pays, setPays] = useState<Tri>(new Map());
+  const [people, setPeople] = useState<Tri>(new Map());
+  const [projs, setProjs] = useState<Tri>(new Map());
+  const [grps, setGrps] = useState<Tri>(new Map());
+  const [taxF, setTaxF] = useState<TriState | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("date_desc");
   const [showFilters, setShowFilters] = useState(false);
@@ -144,28 +148,29 @@ export function ExpensesDashboard({
     const q = search.trim().toLowerCase();
     return expenses.filter((e) => {
       if (nature !== "all" && (e.nature ?? "avg") !== nature) return false;
-      if (cats.size && !(e.categoryId && cats.has(e.categoryId))) return false;
-      if (pays.size && !(e.paymentMethodId && pays.has(e.paymentMethodId)))
-        return false;
-      if (people.size && !(e.personId && people.has(e.personId))) return false;
-      if (projs.size && !(e.projectId && projs.has(e.projectId))) return false;
-      if (grps.size && !(e.groupId && grps.has(e.groupId))) return false;
+      if (!passesTri(cats, e.categoryId)) return false;
+      if (!passesTri(pays, e.paymentMethodId)) return false;
+      if (!passesTri(people, e.personId)) return false;
+      if (!passesTri(projs, e.projectId)) return false;
+      if (!passesTri(grps, e.groupId)) return false;
+      if (!passesFlag(taxF, e.tax)) return false;
       if (q && !e.merchant.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [expenses, nature, cats, pays, people, projs, grps, search]);
+  }, [expenses, nature, cats, pays, people, projs, grps, taxF, search]);
 
   // Bevételek a kiválasztott hónapra (személy/csoport/kereső szűrővel).
   const incomeScoped = useMemo(() => {
     const q = search.trim().toLowerCase();
     return incomes.filter((e) => {
       if (month !== "all" && monthKey(e.spentAt) !== month) return false;
-      if (people.size && !(e.personId && people.has(e.personId))) return false;
-      if (grps.size && !(e.groupId && grps.has(e.groupId))) return false;
+      if (!passesTri(people, e.personId)) return false;
+      if (!passesTri(grps, e.groupId)) return false;
+      if (!passesFlag(taxF, e.tax)) return false;
       if (q && !e.merchant.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [incomes, month, people, grps, search]);
+  }, [incomes, month, people, grps, taxF, search]);
   const incomeTotal = incomeScoped.reduce((s, e) => s + e.amount, 0);
 
   const monthly = useMemo(() => {
@@ -278,13 +283,11 @@ export function ExpensesDashboard({
     people.size +
     projs.size +
     grps.size +
+    (taxF ? 1 : 0) +
     (search ? 1 : 0);
 
-  function toggle(set: Set<string>, setter: (s: Set<string>) => void, id: string) {
-    const next = new Set(set);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setter(next);
+  function toggle(f: Tri, setter: (s: Tri) => void, id: string) {
+    setter(cycleTri(f, id));
   }
 
   return (
@@ -410,13 +413,17 @@ export function ExpensesDashboard({
 
       {showFilters && (
         <div className="mt-3 space-y-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+          <p className="text-xs text-[var(--color-muted-foreground)]">
+            Kattints egyszer: <b className="font-medium text-[var(--color-foreground)]">csak ez</b> · kétszer:{" "}
+            <b className="font-medium text-red-600 dark:text-red-400">kizárva</b> · harmadszor: újra mind.
+          </p>
           {groups.length > 0 && (
             <FilterGroup label="Csoport">
               {groups.map((g) => (
                 <MiniChip
                   key={g.id}
                   color={g.color}
-                  active={grps.has(g.id)}
+                  state={grps.get(g.id)}
                   onClick={() => toggle(grps, setGrps, g.id)}
                 >
                   {g.name}
@@ -430,7 +437,7 @@ export function ExpensesDashboard({
               <MiniChip
                 key={c.id}
                 color={c.color}
-                active={cats.has(c.id)}
+                state={cats.get(c.id)}
                 onClick={() => toggle(cats, setCats, c.id)}
               >
                 {c.name}
@@ -443,7 +450,7 @@ export function ExpensesDashboard({
               <MiniChip
                 key={p.id}
                 color={p.color}
-                active={pays.has(p.id)}
+                state={pays.get(p.id)}
                 onClick={() => toggle(pays, setPays, p.id)}
               >
                 {p.name}
@@ -457,7 +464,7 @@ export function ExpensesDashboard({
                 <MiniChip
                   key={p.id}
                   color={p.color}
-                  active={people.has(p.id)}
+                  state={people.get(p.id)}
                   onClick={() => toggle(people, setPeople, p.id)}
                 >
                   {p.name}
@@ -472,7 +479,7 @@ export function ExpensesDashboard({
                 <MiniChip
                   key={p.id}
                   color={p.color}
-                  active={projs.has(p.id)}
+                  state={projs.get(p.id)}
                   onClick={() => toggle(projs, setProjs, p.id)}
                 >
                   {p.name}
@@ -481,15 +488,26 @@ export function ExpensesDashboard({
             </FilterGroup>
           )}
 
+          <FilterGroup label="Egyéb">
+            <MiniChip
+              color="red"
+              state={taxF}
+              onClick={() => setTaxF((t) => (!t ? "in" : t === "in" ? "out" : undefined))}
+            >
+              Adó-tételek
+            </MiniChip>
+          </FilterGroup>
+
           {activeFilters > 0 && (
             <button
               type="button"
               onClick={() => {
-                setCats(new Set());
-                setPays(new Set());
-                setPeople(new Set());
-                setProjs(new Set());
-                setGrps(new Set());
+                setCats(new Map());
+                setPays(new Map());
+                setPeople(new Map());
+                setProjs(new Map());
+                setGrps(new Map());
+                setTaxF(undefined);
                 setKindF("all");
                 setSearch("");
               }}
@@ -806,12 +824,12 @@ function FilterGroup({
 
 function MiniChip({
   color,
-  active,
+  state,
   onClick,
   children,
 }: {
   color: string;
-  active: boolean;
+  state: TriState | undefined;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -820,14 +838,22 @@ function MiniChip({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={state === "in" ? true : state === "out" ? "mixed" : false}
+      title={state === "in" ? "Csak ez – kattints a kizáráshoz" : state === "out" ? "Kizárva – kattints a törléshez" : "Kattints: csak ez"}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full pl-2 pr-2.5 h-8 text-[13px] font-medium border transition",
-        active
+        state === "in"
           ? cn(col.soft, col.text, "border-transparent ring-1", col.ring)
-          : "border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)]"
+          : state === "out"
+            ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 line-through decoration-red-500/70"
+            : "border-[var(--color-border)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)]"
       )}
     >
-      <span className={cn("w-2 h-2 rounded-full", col.dot)} />
+      {state === "out" ? (
+        <X className="w-3 h-3 text-red-600 dark:text-red-400" aria-hidden />
+      ) : (
+        <span className={cn("w-2 h-2 rounded-full", col.dot)} />
+      )}
       {children}
     </button>
   );
