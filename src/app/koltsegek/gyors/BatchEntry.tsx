@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SubmitButton } from "@/components/ui/SubmitButton";
 import {
   ColHead,
@@ -11,7 +11,8 @@ import {
   type ColumnDef,
 } from "@/components/ui/ColumnToggle";
 import { cn } from "@/lib/cn";
-import { Plus, X, CopyPlus } from "lucide-react";
+import { Plus, X, CopyPlus, Undo2 } from "lucide-react";
+import { removeRowWithUndo, restoreRow, type Removed } from "@/lib/row-undo";
 import { CategorySelect } from "../CategorySelect";
 import { ProjectSelect } from "../ProjectSelect";
 import { CreatableSelect } from "../CreatableSelect";
@@ -238,9 +239,37 @@ export function BatchEntry({
     );
   }
 
+  // Story 10.18 – a törölt sorok veremben, a „Visszavonás” (vagy Ctrl+Z mezőn kívül) visszateszi őket.
+  const [undoStack, setUndoStack] = useState<Removed<Row>[]>([]);
+
   function removeRow(key: string) {
-    setRows((cur) => (cur.length > 1 ? cur.filter((r) => r.key !== key) : cur));
+    if (rows.length <= 1) return;
+    const { rows: next, removed } = removeRowWithUndo(rows, key);
+    if (!removed) return;
+    setRows(next);
+    setUndoStack((st) => [...st, removed]);
   }
+
+  function undoRemove() {
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+    setUndoStack((st) => st.slice(0, -1));
+    setRows((cur) => restoreRow(cur, last));
+  }
+
+  useEffect(() => {
+    if (undoStack.length === 0) return;
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      // mezőben a böngésző saját szöveg-visszavonása marad
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      undoRemove();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   function addRow() {
     setRows((cur) => [...cur, blankRow(cur[cur.length - 1]?.kind ?? "expense")]);
@@ -573,6 +602,23 @@ export function BatchEntry({
             )}
             <span className="font-semibold tabular-nums">−{fmtFt(expenseTotal)}</span>
             <span className="text-[var(--color-muted-foreground)]"> · {valid.length} tétel</span>
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={undoRemove}
+                title="Az utoljára törölt sor visszaállítása (Ctrl+Z)"
+                className="ml-3 inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] px-2.5 py-1 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] align-middle"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                Visszavonás
+                {undoStack[undoStack.length - 1].row.merchant.trim() && (
+                  <span className="max-w-[10rem] truncate text-[var(--color-muted-foreground)]">
+                    : {undoStack[undoStack.length - 1].row.merchant.trim()}
+                  </span>
+                )}
+                {undoStack.length > 1 && <span className="tabular-nums">({undoStack.length})</span>}
+              </button>
+            )}
           </div>
           <SubmitButton disabled={valid.length === 0}>
             {valid.length} tétel mentése

@@ -92,6 +92,7 @@ meglévő story bővítése) és teszt**, ahol a logika tesztelhető. Részletek
 | [10.15](stories/story-10.15-uj-elem-legordulobol.md) | Új csoport / fizetési mód / ki(nek) a rögzítő táblák legördülőjéből | ✅ |
 | [10.16](stories/story-10.16-audit-javitasok.md) | Teljes UX- és kód-átvizsgálás: XSS, duplikációk, időzóna, összeg-beillesztés, dupla mentés | ✅ |
 | [10.17](stories/story-10.17-kh-kepes-rogzites.md) | K&H számlatörténet képernyőképének beolvasása (előjel nélküli jóváírás, zajos dátumsor) | ✅ |
+| [10.18](stories/story-10.18-sor-torles-visszavonas.md) | Törölt sor visszavonása a Gyors rögzítésben és a képes importban (gomb + Ctrl+Z) | ✅ |
 
 ### Epic 11 – Deviza
 | Story | Cím | Állapot |
