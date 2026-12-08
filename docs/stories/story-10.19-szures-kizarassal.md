@@ -1,7 +1,7 @@
 # Story 10.19: Szűrés kizárással az áttekintőben (pl. „adók nélkül”)
 
 **Epic:** 10 (Költségek) · **Méret:** S · **Kockázat:** LOW (csak kliens-oldali szűrés)
-**Állapot:** kész (2026-12-08)
+**Állapot:** kész (2026-12-08, f37b656)
 **Forrás:** tulajdonos, 2026-12-08: „szeretnék tudni úgy szűrni hogy pl adók kizárva. tehát bármelyik kategóriát ki is tudjam zárni vagy fizetési módot vagy ilyesmit”
 
 ## Felhasználói történet
