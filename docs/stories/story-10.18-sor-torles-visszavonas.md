@@ -1,7 +1,7 @@
 # Story 10.18: Törölt sor visszavonása a rögzítő táblákban
 
 **Epic:** 10 (Költségek – rögzítés) · **Méret:** S · **Kockázat:** LOW (csak kliens-állapot, mentés nem változik)
-**Állapot:** kész (2026-12-08)
+**Állapot:** kész (2026-12-08, 5976b00)
 **Forrás:** tulajdonos, 2026-12-08: „https://fozes.vercel.app/koltsegek/kep ide is kellene vissza gomb ha valamit törlök”
 
 ## Felhasználói történet
